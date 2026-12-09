@@ -422,7 +422,7 @@ export default function Footer({ setTab }) {
                   4. Privacy & Data Storage
                 </h4>
                 <p>
-                  Lesson progress, streaks, bookmarks, and spaced-repetition data are stored locally in your browser session (`localStorage`) and optionally synced to cloud storage when signed in. No personal tracking or telemetry data is harvested.
+                  Lesson progress, bookmarks, and spaced-repetition data are stored locally in your browser session (`localStorage`). No personal tracking or telemetry data is harvested.
                 </p>
               </section>
 

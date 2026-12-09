@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Sparkles, Languages, Settings, Award, Flame, Search, Layers, Grid, UserCheck, User } from 'lucide-react';
+import { BookOpen, Sparkles, Languages, Settings, Award, Search, Layers, Grid } from 'lucide-react';
 import { uiTranslations } from '../data/uiTranslations';
 
 export default function Header({ 
@@ -7,12 +7,9 @@ export default function Header({
   setCurrentTab, 
   lang, 
   setLang, 
-  streak, 
   completedCount, 
   totalLessons,
-  bookmarkedCount,
-  userSession,
-  onOpenAuthModal
+  bookmarkedCount
 }) {
   const t = uiTranslations[lang] || uiTranslations.en;
 
@@ -55,47 +52,8 @@ export default function Header({
             </div>
           </div>
 
-          {/* User Progress Stats & Quick Language / Auth Switcher */}
+          {/* User Progress Stats & Quick Language Switcher */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-            
-            {/* Supabase User Account / Auth Sync Button */}
-            <button
-              onClick={onOpenAuthModal}
-              className="btn-secondary"
-              data-tour="auth-btn"
-              style={{ 
-                padding: '0.3rem 0.75rem', 
-                fontSize: '0.8rem',
-                borderColor: userSession ? 'var(--accent-forest-green)' : 'var(--border-hairline)',
-                backgroundColor: userSession ? '#EBF4ED' : 'var(--surface-cream)',
-                color: userSession ? 'var(--accent-forest-green)' : 'var(--text-ink)'
-              }}
-              title={userSession ? `Logged in: ${userSession.user.email}` : 'Log in / Sync Account'}
-            >
-              {userSession ? <UserCheck size={15} /> : <User size={15} />}
-              <span>{userSession ? 'Cloud Synced' : 'Account / Sync'}</span>
-            </button>
-
-            {/* Streak Badge */}
-            <div 
-              title="Daily Learning Streak"
-              data-tour="streak-badge"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                backgroundColor: '#FFF4E5',
-                border: '1px solid #F5D0A9',
-                padding: '0.3rem 0.65rem',
-                borderRadius: 'var(--radius-pill)',
-                fontSize: '0.8rem',
-                fontWeight: '700',
-                color: 'var(--accent-ochre)'
-              }}
-            >
-              <Flame size={15} fill="var(--accent-ochre)" color="var(--accent-ochre)" />
-              <span>{streak} {t.streak}</span>
-            </div>
 
             {/* Completion Badge */}
             <div 

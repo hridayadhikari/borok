@@ -13,20 +13,11 @@ import GrammarExplorer from './components/GrammarExplorer';
 import CultureNotes from './components/CultureNotes';
 import ProgressDashboard from './components/ProgressDashboard';
 import AdminCMS from './components/AdminCMS';
-import AuthModal from './components/AuthModal';
 
 import { driver } from 'driver.js';
 
 import { lessonsData } from './data/lessonsData';
 import { dictionaryData } from './data/dictionaryData';
-import { 
-  isSupabaseConfigured, 
-  getSupabaseClient, 
-  syncUserStreakToCloud, 
-  syncUserProgressToCloud, 
-  syncBookmarksToCloud,
-  fetchUserDataFromCloud
-} from './lib/supabase';
 
 export default function App() {
   // Check URL pathname for /admin access
@@ -45,8 +36,6 @@ export default function App() {
   const [selectedLesson, setSelectedLesson] = useState(null);
   const [activeQuizLesson, setActiveQuizLesson] = useState(null);
   const [lang, setLang] = useState('en');
-  const [userSession, setUserSession] = useState(null);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   // Sync URL popstate / hash change for /admin route
   useEffect(() => {
@@ -61,68 +50,6 @@ export default function App() {
       window.removeEventListener('popstate', handleLocationChange);
       window.removeEventListener('hashchange', handleLocationChange);
     };
-  }, []);
-
-  const [isCloudLoaded, setIsCloudLoaded] = useState(false);
-
-  // Check Supabase Auth Session & Fetch Cloud State across Devices
-  useEffect(() => {
-    const client = getSupabaseClient();
-    if (client) {
-      const loadUserCloudData = async (session) => {
-        if (!session?.user?.id) return;
-        const cloudData = await fetchUserDataFromCloud(session.user.id);
-        if (cloudData) {
-          if (cloudData.progress?.completed_lessons?.length > 0) {
-            setCompletedLessons(cloudData.progress.completed_lessons);
-            localStorage.setItem('kokborok_completed_lessons', JSON.stringify(cloudData.progress.completed_lessons));
-          }
-          if (cloudData.progress?.srs_queue) {
-            setSrsData(cloudData.progress.srs_queue);
-            localStorage.setItem('kokborok_srs_data', JSON.stringify(cloudData.progress.srs_queue));
-          }
-          if (cloudData.streak?.current_streak) {
-            setStreak(cloudData.streak.current_streak);
-            localStorage.setItem('kokborok_streak', cloudData.streak.current_streak.toString());
-            if (cloudData.streak.last_activity_date) {
-              localStorage.setItem('kokborok_last_active_date', cloudData.streak.last_activity_date);
-            }
-          }
-          if (cloudData.bookmarks?.length > 0) {
-            const parsedBookmarks = cloudData.bookmarks.map(b => ({
-              kokborok: b.word_kokborok,
-              english: b.word_english,
-              bengali: b.word_bengali
-            }));
-            setBookmarks(parsedBookmarks);
-            localStorage.setItem('kokborok_bookmarks', JSON.stringify(parsedBookmarks));
-          }
-        }
-        setIsCloudLoaded(true);
-      };
-
-      client.auth.getSession().then(({ data: { session } }) => {
-        setUserSession(session);
-        if (session) {
-          loadUserCloudData(session);
-        } else {
-          setIsCloudLoaded(true);
-        }
-      });
-
-      const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
-        setUserSession(session);
-        if (session) {
-          loadUserCloudData(session);
-        } else {
-          setIsCloudLoaded(true);
-        }
-      });
-
-      return () => subscription.unsubscribe();
-    } else {
-      setIsCloudLoaded(true);
-    }
   }, []);
 
   // Persistent User Progress State
@@ -141,72 +68,6 @@ export default function App() {
     return saved ? JSON.parse(saved) : {};
   });
 
-  const [streak, setStreak] = useState(() => {
-    const savedStreak = localStorage.getItem('kokborok_streak');
-    const lastActive = localStorage.getItem('kokborok_last_active_date');
-    const today = new Date().toISOString().split('T')[0];
-
-    if (!savedStreak || !lastActive) {
-      localStorage.setItem('kokborok_last_active_date', today);
-      localStorage.setItem('kokborok_streak', '1');
-      return 1;
-    }
-
-    const lastDate = new Date(lastActive);
-    const todayDate = new Date(today);
-    const diffDays = Math.round((todayDate - lastDate) / 86400000);
-
-    let currentStreak = parseInt(savedStreak, 10) || 1;
-
-    if (diffDays === 1) {
-      currentStreak += 1;
-      localStorage.setItem('kokborok_last_active_date', today);
-      localStorage.setItem('kokborok_streak', currentStreak.toString());
-    } else if (diffDays > 1) {
-      currentStreak = 1;
-      localStorage.setItem('kokborok_last_active_date', today);
-      localStorage.setItem('kokborok_streak', '1');
-    } else if (diffDays === 0) {
-      localStorage.setItem('kokborok_last_active_date', today);
-    }
-
-    return currentStreak;
-  });
-
-  // Re-calculate streak on tab/window focus
-  useEffect(() => {
-    const checkStreak = () => {
-      const savedStreak = localStorage.getItem('kokborok_streak');
-      const lastActive = localStorage.getItem('kokborok_last_active_date');
-      const today = new Date().toISOString().split('T')[0];
-      if (!savedStreak || !lastActive) return;
-
-      const lastDate = new Date(lastActive);
-      const todayDate = new Date(today);
-      const diffDays = Math.round((todayDate - lastDate) / 86400000);
-
-      let currentStreak = parseInt(savedStreak, 10) || 1;
-
-      if (diffDays === 1) {
-        currentStreak += 1;
-        localStorage.setItem('kokborok_last_active_date', today);
-        localStorage.setItem('kokborok_streak', currentStreak.toString());
-        setStreak(currentStreak);
-      } else if (diffDays > 1) {
-        localStorage.setItem('kokborok_last_active_date', today);
-        localStorage.setItem('kokborok_streak', '1');
-        setStreak(1);
-      }
-    };
-
-    window.addEventListener('focus', checkStreak);
-    document.addEventListener('visibilitychange', checkStreak);
-    return () => {
-      window.removeEventListener('focus', checkStreak);
-      document.removeEventListener('visibilitychange', checkStreak);
-    };
-  }, []);
-
   const [customDictData, setCustomDictData] = useState(() => {
     const saved = localStorage.getItem('kokborok_custom_dict');
     return saved ? JSON.parse(saved) : dictionaryData;
@@ -219,31 +80,18 @@ export default function App() {
     ];
   });
 
-  // Sync state changes to LocalStorage & Supabase Cloud (Only after initial cloud load to prevent overwriting cloud data)
+  // Persist state changes to LocalStorage
   useEffect(() => {
     localStorage.setItem('kokborok_completed_lessons', JSON.stringify(completedLessons));
-    if (userSession?.user?.id && isCloudLoaded) {
-      syncUserProgressToCloud(userSession.user.id, completedLessons, srsData);
-    }
-  }, [completedLessons, srsData, userSession, isCloudLoaded]);
+  }, [completedLessons]);
 
   useEffect(() => {
     localStorage.setItem('kokborok_bookmarks', JSON.stringify(bookmarks));
-    if (userSession?.user?.id && isCloudLoaded) {
-      syncBookmarksToCloud(userSession.user.id, bookmarks);
-    }
-  }, [bookmarks, userSession, isCloudLoaded]);
+  }, [bookmarks]);
 
   useEffect(() => {
     localStorage.setItem('kokborok_srs_data', JSON.stringify(srsData));
   }, [srsData]);
-
-  useEffect(() => {
-    localStorage.setItem('kokborok_streak', streak.toString());
-    if (userSession?.user?.id && isCloudLoaded) {
-      syncUserStreakToCloud(userSession.user.id, streak);
-    }
-  }, [streak, userSession, isCloudLoaded]);
 
 
   useEffect(() => {
@@ -349,7 +197,6 @@ export default function App() {
       completedLessons,
       bookmarks,
       srsData,
-      streak,
       exportedAt: new Date().toISOString()
     };
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportObject, null, 2));
@@ -367,20 +214,9 @@ export default function App() {
       setCompletedLessons([1]);
       setBookmarks([]);
       setSrsData({});
-      setStreak(1);
       localStorage.removeItem('kokborok_completed_lessons');
       localStorage.removeItem('kokborok_bookmarks');
       localStorage.removeItem('kokborok_srs_data');
-      localStorage.setItem('kokborok_streak', '1');
-      localStorage.setItem('kokborok_last_active_date', new Date().toLocaleDateString('en-CA'));
-    }
-  };
-
-  const handleSignOut = async () => {
-    const client = getSupabaseClient();
-    if (client) {
-      await client.auth.signOut();
-      setUserSession(null);
     }
   };
 
@@ -422,20 +258,6 @@ export default function App() {
             title: '🎴 Flashcards & Quizzes',
             description: 'Master Kokborok vocabulary through dynamic flashcards and interactive quizzes.'
           }
-        },
-        {
-          element: '[data-tour="streak-badge"]',
-          popover: {
-            title: '🔥 Daily Learning Streak',
-            description: 'Keep your momentum going by practicing every day!'
-          }
-        },
-        {
-          element: '[data-tour="auth-btn"]',
-          popover: {
-            title: '☁️ Cloud Sync & Account',
-            description: 'Sync your learning progress and bookmarks across devices with Supabase authentication.'
-          }
         }
       ]
     });
@@ -462,12 +284,9 @@ export default function App() {
         }}
         lang={lang}
         setLang={setLang}
-        streak={streak}
         completedCount={completedLessons.length}
         totalLessons={lessonsData.length}
         bookmarkedCount={bookmarks.length}
-        userSession={userSession}
-        onOpenAuthModal={() => setIsAuthModalOpen(true)}
       />
 
       {/* Main Content Area */}
@@ -562,14 +381,12 @@ export default function App() {
               <ProgressDashboard
                 completedLessons={completedLessons}
                 totalLessons={lessonsData.length}
-                streak={streak}
                 bookmarks={bookmarks}
                 onRemoveBookmark={(word) => setBookmarks(bookmarks.filter(b => b.kokborok !== word))}
                 onResetProgress={handleResetProgress}
                 onExportData={handleExportProgressData}
                 onSpeak={handleSpeak}
                 lang={lang}
-                userSession={userSession}
               />
             )}
 
@@ -585,14 +402,6 @@ export default function App() {
           </>
         )}
       </main>
-
-      {/* Supabase Auth & Local Test Modal */}
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        userSession={userSession}
-        onSignOut={handleSignOut}
-      />
 
       {/* Footer Bar */}
       <Footer setTab={(tab) => { setSelectedLesson(null); setCurrentTab(tab); }} />
